@@ -31,8 +31,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential ccache curl flex git gnupg gperf \
-            libelf-dev liblz4-tool libncurses-dev libssl-dev \
-            libxml2 libxml2-utils lzop rsync squashfs-tools \
+            libelf-dev lz4 libncurses-dev libssl-dev \
+            libxml2 libxml2-dev libxml2-utils lzop rsync squashfs-tools \
             xsltproc zip zlib1g-dev python3 python-is-python3
 
       - name: Clone full SM-A315F kernel source
