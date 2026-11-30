@@ -31,15 +31,30 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential ccache curl flex git gnupg gperf \
+            bc bison build-essential ccache curl flex git gnupg gperf unzip \
             libelf-dev lz4 libncurses-dev libssl-dev \
             libxml2-dev libxml2-utils lzop rsync squashfs-tools \
             xsltproc zip zlib1g-dev python3 python-is-python3
 
-      - name: Clone full SM-A315F kernel source
+      - name: Fetch SM-A315F kernel source
         run: |
-          KERNEL_REPO_URL="https://github.com/chiteroman/android_kernel_samsung_a31.git"
-          git clone --depth=1 "$KERNEL_REPO_URL" kernel_src
+          mkdir -p kernel_src
+          # Укажи прямую ссылку на архив исходников (.zip/.tar.gz) или публичный .git репозиторий для SM-A315F
+          KERNEL_SOURCE_URL="REPLACE_WITH_WORKING_A315F_KERNEL_URL"
+          if [[ "$KERNEL_SOURCE_URL" == *.git ]]; then
+            git clone --depth=1 "$KERNEL_SOURCE_URL" kernel_src
+          else
+            curl -L "$KERNEL_SOURCE_URL" -o kernel_archive
+            if unzip -t kernel_archive >/dev/null 2>&1; then
+              unzip -q kernel_archive -d extracted
+            else
+              mkdir -p extracted
+              tar -xf kernel_archive -C extracted
+            fi
+            SRC_ROOT=$(find extracted -maxdepth 3 -name "Makefile" -printf '%h\n' | head -n 1)
+            cp -r "$SRC_ROOT"/* kernel_src/
+          fi
+
           if [ -d repo_files ]; then
             cp -rn repo_files/* kernel_src/ 2>/dev/null || true
             if [ -f repo_files/arch/arm64/configs/a31_defconfig ]; then
