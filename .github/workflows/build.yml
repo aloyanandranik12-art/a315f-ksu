@@ -19,6 +19,7 @@ jobs:
       KCFLAGS: -w
       CONFIG_SECTION_MISMATCH_WARN_ONLY: y
       ANDROID_MAJOR_VERSION: r
+      GIT_TERMINAL_PROMPT: 0
 
     steps:
       - name: Checkout repository files
@@ -37,7 +38,8 @@ jobs:
 
       - name: Clone full SM-A315F kernel source
         run: |
-          git clone --depth=1 https://github.com/chiteroman/android_kernel_samsung_a31.git kernel_src
+          KERNEL_REPO_URL="https://github.com/chiteroman/android_kernel_samsung_a31.git"
+          git clone --depth=1 "$KERNEL_REPO_URL" kernel_src
           if [ -d repo_files ]; then
             cp -rn repo_files/* kernel_src/ 2>/dev/null || true
             if [ -f repo_files/arch/arm64/configs/a31_defconfig ]; then
