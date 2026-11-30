@@ -15,13 +15,14 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git ccache bc bison flex libssl-dev libelf-dev zip curl python3
+          sudo apt-get install -y git ccache bc bison flex libssl-dev libelf-dev zip curl python3 tar
 
       - name: Setup toolchains
         run: |
-          mkdir -p tc && cd tc
-          git clone --depth=1 https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/clang-r383902 clang
-          git clone --depth=1 https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9 gcc49
+          mkdir -p tc/clang tc/gcc49
+          curl -L "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android11-release/clang-r383902.tar.gz" -o clang.tar.gz
+          tar -xzf clang.tar.gz -C tc/clang
+          git clone --depth=1 -b android11-release https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9 tc/gcc49
 
       - name: Build kernel
         env:
