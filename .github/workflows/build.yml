@@ -31,30 +31,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential ccache curl flex git gnupg gperf unzip \
+            bc bison build-essential ccache curl flex git gnupg gperf \
             libelf-dev lz4 libncurses-dev libssl-dev \
             libxml2-dev libxml2-utils lzop rsync squashfs-tools \
             xsltproc zip zlib1g-dev python3 python-is-python3
 
-      - name: Fetch SM-A315F kernel source
+      - name: Clone full SM-A315F kernel source
         run: |
-          mkdir -p kernel_src
-          KERNEL_SOURCE_URL="https://github.com/YOUR_USERNAME/YOUR_A315F_KERNEL_REPO.git"
-          if [[ "$KERNEL_SOURCE_URL" == *.git ]]; then
-            git clone --depth=1 "$KERNEL_SOURCE_URL" kernel_src
-          else
-            curl -fsSL "$KERNEL_SOURCE_URL" -o kernel_archive
-            if unzip -t kernel_archive >/dev/null 2>&1; then
-              unzip -q kernel_archive -d extracted
-            else
-              mkdir -p extracted
-              tar -xf kernel_archive -C extracted
-            fi
-            SRC_ROOT=$(find extracted -maxdepth 3 -name "Makefile" -printf '%h\n' | head -n 1)
-            test -n "$SRC_ROOT"
-            cp -r "$SRC_ROOT"/* kernel_src/
-          fi
-
+          git clone --depth=1 https://github.com/Galaxy-MT6768/android_kernel_samsung_mt6768.git kernel_src || \
+          git clone --depth=1 https://github.com/VH-Devices/android_kernel_samsung_a31.git kernel_src
           if [ -d repo_files ]; then
             cp -rn repo_files/* kernel_src/ 2>/dev/null || true
             if [ -f repo_files/arch/arm64/configs/a31_defconfig ]; then
@@ -62,7 +47,6 @@ jobs:
             fi
           fi
           test -f kernel_src/Makefile
-          test -f kernel_src/arch/arm64/configs/a31_defconfig
 
       - name: Integrate KernelSU
         working-directory: kernel_src
@@ -81,7 +65,13 @@ jobs:
         working-directory: kernel_src
         run: |
           export PATH="$GITHUB_WORKSPACE/tc/clang/bin:$GITHUB_WORKSPACE/tc/gcc49/bin:$PATH"
-          make -j$(nproc) O=out a31_defconfig
+          if [ -f arch/arm64/configs/a31_defconfig ]; then
+            DEFCONFIG="a31_defconfig"
+          else
+            DEFCONFIG=$(ls arch/arm64/configs/*a31* arch/arm64/configs/*mt6768* 2>/dev/null | head -n 1 | xargs -r basename)
+            test -n "$DEFCONFIG"
+          fi
+          make -j$(nproc) O=out "$DEFCONFIG"
           make -j$(nproc) O=out CC=clang LD=ld.lld
 
       - name: Upload kernel Image
@@ -92,3 +82,4 @@ jobs:
           path: |
             kernel_src/out/arch/arm64/boot/Image
             kernel_src/out/arch/arm64/boot/Image.gz
+            kernel_src/out/arch/arm64/boot/dts/mediatek/*.dtb
