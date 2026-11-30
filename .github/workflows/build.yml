@@ -1,48 +1,66 @@
-name: Build A315F Kernel
+name: Build Samsung A31 (SM-A315F) Kernel with KernelSU
 
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
+    env:
+      ARCH: arm64
+      SUBARCH: arm64
+      CC: clang
+      CLANG_TRIPLE: aarch64-linux-gnu-
+      CROSS_COMPILE: aarch64-linux-android-
+      KCFLAGS: -w
+      CONFIG_SECTION_MISMATCH_WARN_ONLY: y
+      ANDROID_MAJOR_VERSION: r
+
     steps:
-      - name: Checkout kernel source
+      - name: Checkout custom repository files
         uses: actions/checkout@v4
+        with:
+          path: repo_files
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git ccache bc bison flex libssl-dev libelf-dev zip curl python3 tar
+          sudo apt-get install -y bc bison build-essential ccache curl flex git gnupg gperf imagemagick lib32ncurses-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3
+
+      - name: Clone full SM-A315F kernel source
+        run: |
+          git clone --depth=1 https://github.com/chiteroman/android_kernel_samsung_a31.git kernel_src
+          cp -rn repo_files/* kernel_src/ || true
+          cp -f repo_files/arch/arm64/configs/a31_defconfig kernel_src/arch/arm64/configs/a31_defconfig || true
+
+      - name: Integrate KernelSU
+        working-directory: kernel_src
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh" | bash -s v0.9.5
 
       - name: Setup toolchains
         run: |
-          mkdir -p tc/clang tc/gcc49
-          curl -L "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android11-release/clang-r383902.tar.gz" -o clang.tar.gz
-          tar -xzf clang.tar.gz -C tc/clang
-          git clone --depth=1 -b android11-release https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9 tc/gcc49
+          mkdir -p "$GITHUB_WORKSPACE/tc/clang" "$GITHUB_WORKSPACE/tc/gcc49"
+          git clone --depth=1 https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86 -b master-kernel-build-2021 tc_clang_repo
+          cp -r tc_clang_repo/clang-r383902/* "$GITHUB_WORKSPACE/tc/clang/"
+          rm -rf tc_clang_repo
+          git clone --depth=1 https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9 -b master-kernel-build-2021 "$GITHUB_WORKSPACE/tc/gcc49"
 
       - name: Build kernel
-        env:
-          ARCH: arm64
-          SUBARCH: arm64
-          CC: clang
-          CLANG_TRIPLE: aarch64-linux-gnu-
-          CROSS_COMPILE: aarch64-linux-android-
-          KCFLAGS: -w
-          CONFIG_SECTION_MISMATCH_WARN_ONLY: y
+        working-directory: kernel_src
         run: |
           export PATH="$GITHUB_WORKSPACE/tc/clang/bin:$GITHUB_WORKSPACE/tc/gcc49/bin:$PATH"
           make -j$(nproc) O=out a31_defconfig
           make -j$(nproc) O=out CC=clang LD=ld.lld
 
       - name: Upload kernel Image
-        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: a315f-kernel-out
+          name: A315F-KernelSU-Image
           path: |
-            out/arch/arm64/boot/Image*
-            out/arch/arm64/boot/dts/mediatek/*.dtb*
+            kernel_src/out/arch/arm64/boot/Image
+            kernel_src/out/arch/arm64/boot/Image.gz
