@@ -39,12 +39,11 @@ jobs:
       - name: Fetch SM-A315F kernel source
         run: |
           mkdir -p kernel_src
-          # Укажи прямую ссылку на архив исходников (.zip/.tar.gz) или публичный .git репозиторий для SM-A315F
-          KERNEL_SOURCE_URL="REPLACE_WITH_WORKING_A315F_KERNEL_URL"
+          KERNEL_SOURCE_URL="https://github.com/YOUR_USERNAME/YOUR_A315F_KERNEL_REPO.git"
           if [[ "$KERNEL_SOURCE_URL" == *.git ]]; then
             git clone --depth=1 "$KERNEL_SOURCE_URL" kernel_src
           else
-            curl -L "$KERNEL_SOURCE_URL" -o kernel_archive
+            curl -fsSL "$KERNEL_SOURCE_URL" -o kernel_archive
             if unzip -t kernel_archive >/dev/null 2>&1; then
               unzip -q kernel_archive -d extracted
             else
@@ -52,6 +51,7 @@ jobs:
               tar -xf kernel_archive -C extracted
             fi
             SRC_ROOT=$(find extracted -maxdepth 3 -name "Makefile" -printf '%h\n' | head -n 1)
+            test -n "$SRC_ROOT"
             cp -r "$SRC_ROOT"/* kernel_src/
           fi
 
